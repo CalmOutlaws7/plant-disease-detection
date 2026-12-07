@@ -5,6 +5,12 @@ from PIL import Image
 from torchvision import models, transforms, datasets
 from torch.utils.data import DataLoader, Subset
 
+IMG_SIZE = 224
+CLASS_NAMES = [
+    "Class1", "Class2", "..." # Replace with your actual list of 23 class names
+]
+model_loaded = True # Or set based on whether your model weights load successfully
+
 MODEL_PATH, SAMPLES_DIR, IMG_SIZE, LOW_CONFIDENCE_THRESHOLD = Path("plant_disease_model.pth"), Path("samples"), 224, 60.0
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 TEAM = ["Monish M (1BM24AI090)", "Mohammed Fahim (1BM24AI088)", "Prajwal C V (1BM24AI113)"]
