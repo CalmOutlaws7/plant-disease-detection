@@ -2,7 +2,8 @@ import time, pandas as pd, streamlit as st, torch, torch.nn as nn
 from datetime import datetime
 from pathlib import Path
 from PIL import Image
-from torchvision import models, transforms
+from torchvision import models, transforms, datasets
+from torch.utils.data import DataLoader, Subset
 
 MODEL_PATH, SAMPLES_DIR, IMG_SIZE, LOW_CONFIDENCE_THRESHOLD = Path("plant_disease_model.pth"), Path("samples"), 224, 60.0
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -13,7 +14,7 @@ TREATMENTS = {
     "healthy": {"severity": "None", "about": "No visible disease symptoms detected.", "chemical": ["No chemical treatment required."], "organic": ["Continue routine care."], "prevention": ["Water at base.", "Maintain airflow.", "Weekly inspection."]},
     "anthracnose": {"severity": "Moderate to High", "about": "Fungal disease causing dark, sunken lesions.", "chemical": ["Spray copper oxychloride (0.3%) or mancozeb (0.25%).", "Carbendazim (0.1%)."], "organic": ["Neem oil spray (3-5 ml/L).", "Remove infected leaves."], "prevention": ["Prune canopy.", "Keep foliage dry."]},
     "powdery mildew": {"severity": "Moderate", "about": "White powdery coating on leaves.", "chemical": ["Wettable sulphur (0.2-0.3%).", "Hexaconazole (0.1%)."], "organic": ["Baking soda solution.", "Neem oil spray."], "prevention": ["Full sun.", "Avoid excess nitrogen."]},
-    "leaf spot": {"severity": "Low to Moderate", "about": "Fungal/bacterial spots with yellow halos.", "chemical": ["Copper-based fungicide.", "Mancozeb (0.25%)."], "organic": ["Neem oil or garlic extract."], "prevention": ["Drip watering.", "Disinfect tools."]}
+    "leaf spot": {"severity": "Low to Moderate", "about": "Fungal/bacterial spots with yellow halos.", "chemical": ["Copper-based fungicide.", "Mancozeb (0.25%)."], "organic": ["Neem oil or garlic extract."], "prevention": ["Drip watering.", "Disinfect tools."]},
 }
 GENERIC_TREATMENT = {"severity": "Unknown", "about": "Detailed guidance logged in system.", "chemical": ["Consult local agricultural officer."], "organic": ["Neem oil spray."], "prevention": ["Keep foliage dry."]}
 
@@ -30,20 +31,19 @@ def load_model():
     model.load_state_dict(checkpoint['model_state'])
     return model.to(DEVICE).eval(), class_names
 
-try:
-    model, CLASS_NAMES = load_model()
-    model_loaded, load_error = True, None
-except Exception as e:
-    model_loaded, load_error = False, e
-    CLASS_NAMES = []
+def prepare_image(image):
+    image = image.convert("RGBA")
+    bg = Image.new("RGBA", image.size, (255, 255, 255, 255))
+    bg.alpha_composite(image)
+    return bg.convert("RGB")
 
-def predict(model, image, k=3):
-    tensor = PREPROCESS(image.convert("RGB")).unsqueeze(0).to(DEVICE)
+def predict(model, image, k=5):
+    tensor = PREPROCESS(image).unsqueeze(0).to(DEVICE)
     with torch.no_grad(): probs = torch.softmax(model(tensor), dim=1)[0]
     top_p, top_i = torch.topk(probs, k=min(k, len(CLASS_NAMES)))
     return [(CLASS_NAMES[i], p * 100) for p, i in zip(top_p.tolist(), top_i.tolist())]
 
-def timed_predict(model, image, k=3):
+def timed_predict(model, image, k=5):
     if DEVICE.type == "cuda": torch.cuda.synchronize()
     start = time.perf_counter()
     results = predict(model, image, k)
@@ -57,9 +57,34 @@ def get_treatment(d):
         if name in key: return info
     return GENERIC_TREATMENT
 
+@st.cache_data
+def test_set_eval():
+    if not model_loaded: return None
+    data_dir = Path("dataset")
+    if not data_dir.exists(): return None
+    full = datasets.ImageFolder(data_dir, transform=PREPROCESS)
+    n = len(full)
+    test_size = int(0.2 * n)
+    test_idx = list(range(n - test_size, n))
+    loader = DataLoader(Subset(full, test_idx), batch_size=32, shuffle=False)
+    correct = total = 0
+    with torch.no_grad():
+        for x, y in loader:
+            x, y = x.to(DEVICE), y.to(DEVICE)
+            pred = model(x).argmax(1)
+            correct += int((pred == y).sum().item())
+            total += y.size(0)
+    return {"accuracy": correct / total * 100, "correct": correct, "total": total, "classes": full.classes}
+
 with st.sidebar:
     st.subheader("Model")
     st.markdown(f"**Architecture:** MobileNetV2\n**Resolution:** {IMG_SIZE}x{IMG_SIZE}\n**Classes:** {len(CLASS_NAMES) if model_loaded else 26}")
+    st.divider()
+    st.subheader("Test Set (20%)")
+    eval_result = test_set_eval()
+    if eval_result:
+        st.metric("Accuracy", f"{eval_result['accuracy']:.2f}%")
+        st.markdown(f"{eval_result['correct']} / {eval_result['total']} images")
     st.divider()
     st.subheader("Team")
     for m in TEAM: st.markdown(f"- {m}")
@@ -84,7 +109,16 @@ source_name = uploaded.name if uploaded else (f"Sample: {Path(st.session_state.s
 
 if not image: st.info("Please upload an image or select a sample to begin."); st.stop()
 
-with st.spinner("Analyzing..."): results, latency_ms = timed_predict(model, image, k=3)
+image = prepare_image(image)
+
+try:
+    model, CLASS_NAMES = load_model()
+    model_loaded, load_error = True, None
+except Exception as e:
+    model_loaded, load_error = False, e
+    CLASS_NAMES = []
+
+with st.spinner("Analyzing..."): results, latency_ms = timed_predict(model, image, k=5)
 pred_class, top_conf = results[0]
 treatment = get_treatment(pred_class)
 
@@ -103,7 +137,7 @@ with img_col:
         st.image(image, caption=source_name, use_container_width=True)
 with prob_col:
     with st.container(border=True):
-        st.markdown("**Top-3 Predictions**")
+        st.markdown("**Top-5 Predictions**")
         st.dataframe(pd.DataFrame(results, columns=["Class", "Confidence"]), hide_index=True, use_container_width=True, column_config={"Confidence": st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=100)})
 
 with st.container(border=True):
@@ -113,5 +147,27 @@ with st.container(border=True):
         with tab:
             for step in treatment[key]: st.markdown(f"- {step}")
 
-report = f"REPORT\nGenerated: {datetime.now():%Y-%m-%d %H:%M}\nImage: {source_name}\nPrediction: {pred_class} ({top_conf:.1f}%)\nLatency: {latency_ms:.1f}ms\n\nTop-3:\n" + "\n".join([f"- {l}: {c:.1f}%" for l, c in results])
+with st.container(border=True):
+    st.markdown("**Test Set Evaluation (20% split)**")
+    eval_result = test_set_eval()
+    if eval_result:
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Test Accuracy", f"{eval_result['accuracy']:.2f}%")
+        m2.metric("Correct", eval_result['correct'])
+        m3.metric("Total", eval_result['total'])
+        st.markdown("**Sample outputs from test set**")
+        raw = datasets.ImageFolder(Path("dataset"), transform=None)
+        test_idx = list(range(len(raw) - int(0.2 * len(raw)), len(raw)))
+        cols = st.columns(3)
+        for i, idx in enumerate(test_idx[:6]):
+            img, label_idx = raw[idx]
+            pred, conf = predict(model, prepare_image(img), k=1)[0]
+            with cols[i % 3]:
+                with st.container(border=True):
+                    st.image(img, use_container_width=True)
+                    st.caption(f"True: {raw.classes[label_idx]}\nPred: {pred} ({conf:.1f}%)")
+    else:
+        st.info("Dataset folder not found for test set evaluation.")
+
+report = f"REPORT\nGenerated: {datetime.now():%Y-%m-%d %H:%M}\nImage: {source_name}\nPrediction: {pred_class} ({top_conf:.1f}%)\nLatency: {latency_ms:.1f}ms\n\nTop-5:\n" + "\n".join([f"- {l}: {c:.1f}%" for l, c in results])
 st.download_button("Download Report", report, file_name="report.txt")
