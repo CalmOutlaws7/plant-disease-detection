@@ -2,6 +2,9 @@
 
 Student project dashboard for classifying plant leaf images across 26 classes using PyTorch and MobileNetV2 with Streamlit.
 
+## Live Demo
+- Streamlit App: https://plant-disease-detection-project-monish.streamlit.app/
+
 ## Dataset and Split
 - Organized across 26 class folders covering Arabian Jasmine (AJLCD-2025), Fig (Fig Leaves), Mango (MangoLeafBD), Moringa (MoringaLeaf), and Mint/Pudina (Pudina).
 - Split 80% into train/ and 20% into test/ with a fixed random seed (42).
