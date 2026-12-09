@@ -1,179 +1,378 @@
-import time, pandas as pd, streamlit as st, torch, torch.nn as nn
-from datetime import datetime
-from pathlib import Path
+﻿from pathlib import Path
+import pandas as pd
 from PIL import Image
-from torchvision import models, transforms, datasets
+import streamlit as st
+import torch
+import torch.nn as nn
 from torch.utils.data import DataLoader, Subset
+from torchvision import datasets, models, transforms
 
+st.set_page_config(page_title="Leaf Check", page_icon="🌿", layout="wide")
+
+MODEL_PATH = Path("plant_disease_model.pth")
+TEST_DIR = Path("test")
+SAMPLES_DIR = Path("samples")
 IMG_SIZE = 224
-CLASS_NAMES = [
-    "Class1", "Class2", "..." # Replace with your actual list of 23 class names
-]
-model_loaded = True # Or set based on whether your model weights load successfully
-
-MODEL_PATH, SAMPLES_DIR, IMG_SIZE, LOW_CONFIDENCE_THRESHOLD = Path("plant_disease_model.pth"), Path("samples"), 224, 60.0
+THRESHOLD = 88.0
+MARGIN = 35.0
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-TEAM = ["Monish M (1BM24AI090)", "Mohammed Fahim (1BM24AI088)", "Prajwal C V (1BM24AI113)"]
-GUIDE = "Prof. Shridevi A Desai"
 
-TREATMENTS = {
-    "healthy": {"severity": "None", "about": "No visible disease symptoms detected.", "chemical": ["No chemical treatment required."], "organic": ["Continue routine care."], "prevention": ["Water at base.", "Maintain airflow.", "Weekly inspection."]},
-    "anthracnose": {"severity": "Moderate to High", "about": "Fungal disease causing dark, sunken lesions.", "chemical": ["Spray copper oxychloride (0.3%) or mancozeb (0.25%).", "Carbendazim (0.1%)."], "organic": ["Neem oil spray (3-5 ml/L).", "Remove infected leaves."], "prevention": ["Prune canopy.", "Keep foliage dry."]},
-    "powdery mildew": {"severity": "Moderate", "about": "White powdery coating on leaves.", "chemical": ["Wettable sulphur (0.2-0.3%).", "Hexaconazole (0.1%)."], "organic": ["Baking soda solution.", "Neem oil spray."], "prevention": ["Full sun.", "Avoid excess nitrogen."]},
-    "leaf spot": {"severity": "Low to Moderate", "about": "Fungal/bacterial spots with yellow halos.", "chemical": ["Copper-based fungicide.", "Mancozeb (0.25%)."], "organic": ["Neem oil or garlic extract."], "prevention": ["Drip watering.", "Disinfect tools."]},
+TFM = transforms.Compose([
+    transforms.Resize((IMG_SIZE, IMG_SIZE)),
+    transforms.ToTensor(),
+    transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+])
+
+st.markdown("""
+<style>
+@keyframes cardEnter {
+    0% { opacity: 0; transform: translateY(14px) scale(0.99); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
 }
-GENERIC_TREATMENT = {"severity": "Unknown", "about": "Detailed guidance logged in system.", "chemical": ["Consult local agricultural officer."], "organic": ["Neem oil spray."], "prevention": ["Keep foliage dry."]}
+@keyframes borderSweep {
+    0%, 100% { border-color: rgba(134, 239, 172, 0.22); }
+    50% { border-color: rgba(134, 239, 172, 0.55); }
+}
+.block-container {
+    padding-top: 1.5rem;
+    padding-bottom: 2.5rem;
+}
+.hero-box {
+    padding: 18px 22px;
+    border-radius: 18px;
+    background: radial-gradient(circle at top left, rgba(34, 197, 94, 0.16), rgba(15, 23, 42, 0.55));
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    animation: cardEnter 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    margin-bottom: 14px;
+}
+.hero-title {
+    font-size: 1.7rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0;
+}
+.hero-sub {
+    color: #94a3b8;
+    font-size: 0.92rem;
+    margin-top: 4px;
+}
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    border-radius: 16px;
+    background: rgba(17, 24, 39, 0.45);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    animation: cardEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+}
+div[data-testid="stVerticalBlockBorderWrapper"]:hover {
+    transform: translateY(-3px);
+    border-color: rgba(74, 222, 128, 0.45);
+    box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.55);
+}
+.result-pill {
+    padding: 13px 16px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(22, 101, 52, 0.35), rgba(20, 83, 45, 0.18));
+    border: 1px solid rgba(74, 222, 128, 0.45);
+    animation: cardEnter 0.35s cubic-bezier(0.22, 1, 0.36, 1), borderSweep 3s infinite ease-in-out;
+    font-weight: 600;
+    font-size: 1.05rem;
+    margin-bottom: 12px;
+}
+.uncertain-pill {
+    padding: 13px 16px;
+    border-radius: 14px;
+    background: rgba(133, 77, 14, 0.22);
+    border: 1px solid rgba(250, 204, 21, 0.4);
+    animation: cardEnter 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+.stButton > button {
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease;
+}
+.stButton > button:hover {
+    transform: translateY(-2px);
+    border-color: rgba(74, 222, 128, 0.6);
+}
+</style>
+""", unsafe_allow_html=True)
 
-PREPROCESS = transforms.Compose([transforms.Resize((IMG_SIZE, IMG_SIZE)), transforms.ToTensor(), transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])])
-st.set_page_config(page_title="Plant Disease Detector", layout="wide")
+GROUPS = {
+    "Anthracnose (Disease)": {
+        "folders": ["AJLCD-2025 Anthracnose", "MangoLeafBD Anthracnose"],
+        "plants": "Arabian Jasmine, Mango",
+        "info": "Fungal anthracnose causing dark spots, lesions, or blighted patches on leaves and shoots.",
+        "fix": "Prune and remove infected leaves/twigs, avoid overhead watering, improve airflow, and apply an appropriate fungicide.",
+    },
+    "Leaf Yellowing / Chlorosis": {
+        "folders": ["AJLCD-2025 Cholorosis", "MoringaLeaf Yellow"],
+        "plants": "Arabian Jasmine, Moringa",
+        "info": "Chlorosis / yellowing from lower chlorophyll due to iron, nitrogen, or magnesium deficiency, drainage issues, or root stress.",
+        "fix": "Check soil drainage and pH, apply chelated iron or balanced feed, avoid overwatering, and trim heavily yellowed leaves.",
+    },
+    "Leaf Spot (Disease)": {
+        "folders": ["AJLCD-2025 Leaf Spot", "MoringaLeaf Cercospora Leaf Spot"],
+        "plants": "Arabian Jasmine, Moringa",
+        "info": "Fungal or bacterial spots on leaves that reduce leaf area and can cause premature leaf drop.",
+        "fix": "Remove spotted leaves, water at the soil base instead of spraying leaves, clear fallen debris, and treat if spreading.",
+    },
+    "Blight / Die Back (Disease)": {
+        "folders": ["AJLCD-2025 Leaf Blight", "MangoLeafBD Die Back"],
+        "plants": "Arabian Jasmine, Mango",
+        "info": "Browning, drying, or dieback progressing through leaf tissue or shoots.",
+        "fix": "Trim damaged shoots back into healthy tissue, sanitize pruning tools, keep drainage good, and apply suitable care.",
+    },
+    "Healthy Leaf": {
+        "folders": ["AJLCD-2025 Healthy", "Fig Leaves healthy", "MangoLeafBD Healthy", "MoringaLeaf Healthy"],
+        "plants": "Arabian Jasmine, Fig, Mango, Moringa",
+        "info": "Healthy leaf with normal color and no visible disease symptoms.",
+        "fix": "No disease treatment needed; keep regular watering, light nutrition, adequate light, and routine checks.",
+    },
+}
 
-@st.cache_resource(show_spinner="Loading model...")
-def load_model():
-    if not MODEL_PATH.exists(): raise FileNotFoundError("Model missing")
-    checkpoint = torch.load(MODEL_PATH, map_location=DEVICE, weights_only=False)
-    class_names = checkpoint['classes']
-    model = models.mobilenet_v2(weights=None)
-    model.classifier[1] = nn.Linear(model.last_channel, len(class_names))
-    model.load_state_dict(checkpoint['model_state'])
-    return model.to(DEVICE).eval(), class_names
+SINGLE_INFO = {
+    "AJLCD-2025 Initial stage": (
+        "Arabian Jasmine",
+        "Early-stage leaf symptom or mild stress before full symptoms develop.",
+        "Monitor closely, check watering and light, and remove early affected leaves.",
+    ),
+    "AJLCD-2025 Pest Damage": (
+        "Arabian Jasmine",
+        "Insect or mite feeding/mining damage on leaf tissue.",
+        "Inspect leaf undersides, rinse or spray neem oil/mild soap, and remove badly damaged leaves.",
+    ),
+    "AJLCD-2025 Dried Leaf": (
+        "Arabian Jasmine",
+        "Dried leaf tissue from dehydration, heat/sun stress, or root/water issues.",
+        "Keep watering steady, provide shade in harsh sun, and trim dry leaves.",
+    ),
+    "Fig Leaves infected": (
+        "Fig",
+        "Infected fig leaf showing disease or pathogen damage.",
+        "Remove infected leaves, water at the base instead of overhead, improve airflow, and treat for the specific cause.",
+    ),
+    "MangoLeafBD Bacterial Canker": (
+        "Mango",
+        "Bacterial canker causing dark lesions or spots on leaves, stems, or twigs.",
+        "Sanitize pruning tools between cuts, remove infected branches away from healthy trees, keep leaves dry, and use copper bactericide if advised.",
+    ),
+    "MangoLeafBD Cutting Weevil": (
+        "Mango",
+        "Weevil feeding and cutting on young leaves and shoots.",
+        "Collect and destroy cut leaves/shoots, monitor new growth, and apply targeted pest control if needed.",
+    ),
+    "MangoLeafBD Gall Midge": (
+        "Mango",
+        "Gall midge infestation causing galls and small exit holes on leaves or buds.",
+        "Remove galled leaves early, keep weeds controlled, and manage new shoots as recommended.",
+    ),
+    "MangoLeafBD Powdery Mildew": (
+        "Mango",
+        "White or gray powdery fungal growth on leaves and shoots.",
+        "Increase sun and airflow, avoid excess nitrogen, thin crowded shoots, and apply sulfur or fungicide.",
+    ),
+    "MangoLeafBD Sooty Mould": (
+        "Mango",
+        "Dark fungal coating on honeydew secreted by sap-sucking insects.",
+        "Control sap-sucking insects (scale, aphids, mealybugs) first with neem oil/soap, then clean or trim affected leaves.",
+    ),
+    "MoringaLeaf Bacterial Leaf": (
+        "Moringa",
+        "Bacterial leaf spot or infection on moringa foliage.",
+        "Remove spotted leaves, keep foliage dry when watering, space plants for airflow, and keep tools clean.",
+    ),
+    "Pudina Fresh": (
+        "Pudina (Mint)",
+        "Mint freshness class (not a disease)—fresh mint leaf.",
+        "Keep soil moist without waterlogging, give suitable light, and harvest regularly.",
+    ),
+    "Pudina Dried": (
+        "Pudina (Mint)",
+        "Mint freshness class (not a disease)—dried mint leaf.",
+        "Rehydrate/check watering and shade if growing live plants, or store dry leaves properly.",
+    ),
+    "Pudina Spoiled": (
+        "Pudina (Mint)",
+        "Mint freshness class (not a disease)—spoiled/deteriorated mint leaf.",
+        "Remove spoiled leaves, avoid excess moisture/humidity, and keep fresh shoots clean.",
+    ),
+    "Pudina in Sunlight": (
+        "Pudina (Mint)",
+        "Mint sun-exposure class (not a disease label)—leaf imaged under sunlight.",
+        "If dark spots or halos appear on leaves, check for bacterial/fungal leaf spot rather than sunlight alone.",
+    ),
+}
 
-def prepare_image(image):
-    image = image.convert("RGBA")
-    bg = Image.new("RGBA", image.size, (255, 255, 255, 255))
-    bg.alpha_composite(image)
-    return bg.convert("RGB")
+def white_bg(img):
+    rgba = img.convert("RGBA")
+    bg = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+    return Image.alpha_composite(bg, rgba).convert("RGB")
 
-def predict(model, image, k=5):
-    tensor = PREPROCESS(image).unsqueeze(0).to(DEVICE)
-    with torch.no_grad(): probs = torch.softmax(model(tensor), dim=1)[0]
-    top_p, top_i = torch.topk(probs, k=min(k, len(CLASS_NAMES)))
-    return [(CLASS_NAMES[i], p * 100) for p, i in zip(top_p.tolist(), top_i.tolist())]
+@st.cache_resource
+def load_ckpt():
+    if not MODEL_PATH.exists():
+        return None, []
+    ck = torch.load(MODEL_PATH, map_location=DEVICE)
+    classes = ck.get("classes", [])
+    m = models.mobilenet_v2(weights=None)
+    m.classifier[1] = nn.Linear(m.last_channel, len(classes))
+    state = ck.get("model_state", ck.get("model_state_dict", ck.get("state_dict", ck)))
+    m.load_state_dict(state)
+    return m.to(DEVICE).eval(), classes
 
-def timed_predict(model, image, k=5):
-    if DEVICE.type == "cuda": torch.cuda.synchronize()
-    start = time.perf_counter()
-    results = predict(model, image, k)
-    if DEVICE.type == "cuda": torch.cuda.synchronize()
-    return results, (time.perf_counter() - start) * 1000
-
-def get_treatment(d):
-    key = d.lower().strip()
-    if key in TREATMENTS: return TREATMENTS[key]
-    for name, info in TREATMENTS.items():
-        if name in key: return info
-    return GENERIC_TREATMENT
-
-@st.cache_data
-def test_set_eval():
-    if not model_loaded: return None
-    data_dir = Path("dataset")
-    if not data_dir.exists(): return None
-    full = datasets.ImageFolder(data_dir, transform=PREPROCESS)
-    n = len(full)
-    test_size = int(0.2 * n)
-    test_idx = list(range(n - test_size, n))
-    loader = DataLoader(Subset(full, test_idx), batch_size=32, shuffle=False)
-    correct = total = 0
+def predict_top5(model, classes, rgb_img):
+    x = TFM(rgb_img).unsqueeze(0).to(DEVICE)
     with torch.no_grad():
-        for x, y in loader:
-            x, y = x.to(DEVICE), y.to(DEVICE)
-            pred = model(x).argmax(1)
-            correct += int((pred == y).sum().item())
-            total += y.size(0)
-    return {"accuracy": correct / total * 100, "correct": correct, "total": total, "classes": full.classes}
+        probs = torch.softmax(model(x), dim=1).squeeze(0)
+    k = min(5, len(classes))
+    vals, idxs = torch.topk(probs, k=k)
+    return [(classes[i], float(v) * 100.0) for v, i in zip(vals.tolist(), idxs.tolist())]
 
-with st.sidebar:
-    st.subheader("Model")
-    st.markdown(f"**Architecture:** MobileNetV2\n**Resolution:** {IMG_SIZE}x{IMG_SIZE}\n**Classes:** {len(CLASS_NAMES) if model_loaded else 26}")
-    st.divider()
-    st.subheader("Test Set (20%)")
-    eval_result = test_set_eval()
-    if eval_result:
-        st.metric("Accuracy", f"{eval_result['accuracy']:.2f}%")
-        st.markdown(f"{eval_result['correct']} / {eval_result['total']} images")
-    st.divider()
-    st.subheader("Team")
-    for m in TEAM: st.markdown(f"- {m}")
-    st.caption(f"Guide: {GUIDE}")
+def describe_folder(folder_name):
+    for gname, gdata in GROUPS.items():
+        if folder_name in gdata["folders"]:
+            others = [f for f in gdata["folders"] if f != folder_name]
+            return gname, gdata["plants"], gdata["info"], gdata["fix"], others
+    if folder_name in SINGLE_INFO:
+        plants, info, fix = SINGLE_INFO[folder_name]
+        return folder_name, plants, info, fix, []
+    return folder_name, folder_name, f"Leaf class '{folder_name}'.", "Check leaf health and keep care steady.", []
 
-st.title("Plant Disease Detection")
-if not model_loaded:
-    st.error(f"Failed to load model: {load_error}")
-    st.stop()
+@st.cache_data(show_spinner=False)
+def run_eval(max_imgs, n_classes):
+    if not TEST_DIR.exists() or n_classes == 0:
+        return None
+    model, classes = load_ckpt()
+    if model is None:
+        return None
+    ds = datasets.ImageFolder(TEST_DIR, transform=TFM)
+    total_all = len(ds)
+    if total_all == 0:
+        return None
+    step = max(1, total_all // max_imgs)
+    idxs = list(range(0, total_all, step))[:max_imgs]
+    loader = DataLoader(Subset(ds, idxs), batch_size=64, shuffle=False)
+    correct = 0
+    total = 0
+    rows = []
+    with torch.no_grad():
+        for bx, by in loader:
+            bx = bx.to(DEVICE)
+            preds = torch.argmax(torch.softmax(model(bx), dim=1), dim=1).cpu().tolist()
+            truths = by.tolist()
+            for t, p in zip(truths, preds):
+                total += 1
+                ok = t == p
+                if ok:
+                    correct += 1
+                if len(rows) < 6:
+                    rows.append({
+                        "Actual": classes[t] if t < len(classes) else str(t),
+                        "Predicted": classes[p] if p < len(classes) else str(p),
+                        "Match": ok,
+                    })
+    acc = (correct / total * 100.0) if total else 0.0
+    return acc, correct, total, total_all, rows
 
-if "sample_path" not in st.session_state: st.session_state.sample_path = None
-uploaded = st.file_uploader("Upload leaf image", type=["jpg", "jpeg", "png", "webp"])
+model, classes = load_ckpt()
+sample_files = sorted([p for p in SAMPLES_DIR.iterdir() if p.is_file()]) if SAMPLES_DIR.exists() else []
+live_eval = run_eval(120, len(classes)) if model and classes else None
+live_acc_str = f"{live_eval[0]:.1f}%" if live_eval else "N/A"
+test_count = len(datasets.ImageFolder(TEST_DIR)) if TEST_DIR.exists() else 0
 
-with st.expander("Sample images"):
-    samples = sorted(SAMPLES_DIR.iterdir()) if SAMPLES_DIR.exists() else []
-    for p in samples:
-        if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".webp"} and st.button(p.stem, key=f"s_{p.name}"):
-            st.session_state.sample_path = str(p); st.rerun()
-
-image = Image.open(uploaded) if uploaded else (Image.open(st.session_state.sample_path) if st.session_state.sample_path else None)
-source_name = uploaded.name if uploaded else (f"Sample: {Path(st.session_state.sample_path).name}" if st.session_state.sample_path else None)
-
-if not image: st.info("Please upload an image or select a sample to begin."); st.stop()
-
-image = prepare_image(image)
-
-try:
-    model, CLASS_NAMES = load_model()
-    model_loaded, load_error = True, None
-except Exception as e:
-    model_loaded, load_error = False, e
-    CLASS_NAMES = []
-
-with st.spinner("Analyzing..."): results, latency_ms = timed_predict(model, image, k=5)
-pred_class, top_conf = results[0]
-treatment = get_treatment(pred_class)
+st.markdown(
+    '<div class="hero-box"><div class="hero-title">Leaf Check · Plant Condition & Care</div>'
+    '<div class="hero-sub">MobileNetV2 (PyTorch) · 26 classes · 80/20 train-test split</div></div>',
+    unsafe_allow_html=True,
+)
 
 with st.container(border=True):
-    c1, c2, c3 = st.columns([2, 1, 1])
-    c1.markdown(f"**Prediction:** {pred_class}")
-    c2.markdown(f"**Confidence:** {top_conf:.2f}%")
-    c3.markdown(f"**Latency:** {latency_ms:.1f} ms")
-    st.markdown(f"**Severity:** {treatment['severity']}")
-    if "healthy" not in pred_class.lower() and top_conf < LOW_CONFIDENCE_THRESHOLD:
-        st.warning("Low confidence prediction.")
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Classes", len(classes))
+    c2.metric("Test Split Accuracy", live_acc_str)
+    c3.metric("Test Images", test_count)
 
-img_col, prob_col = st.columns([1, 1.3], gap="large")
-with img_col:
+left, right = st.columns([1, 1.35])
+
+with left:
     with st.container(border=True):
-        st.image(image, caption=source_name, use_container_width=True)
-with prob_col:
+        st.subheader("Input Leaf")
+        mode = st.radio("Source", ["Upload", "Sample leaves", "Test set"], horizontal=True, label_visibility="collapsed")
+        img = None
+        cap = ""
+        if mode == "Upload":
+            up = st.file_uploader("Upload a leaf image", type=["jpg", "jpeg", "png", "webp"])
+            if up is not None:
+                img = Image.open(up)
+                cap = up.name
+        elif mode == "Sample leaves":
+            if sample_files:
+                pick = st.selectbox("Quick sample", [p.name for p in sample_files])
+                img = Image.open(SAMPLES_DIR / pick)
+                cap = pick
+            else:
+                st.info("Add images to samples/ for quick testing.")
+        else:
+            if TEST_DIR.exists() and classes:
+                test_ds = datasets.ImageFolder(TEST_DIR)
+                if len(test_ds) > 0:
+                    idx = st.number_input("Test index", 0, len(test_ds) - 1, 0)
+                    img, lbl_i = test_ds[int(idx)]
+                    cap = f"Test #{int(idx)} ({classes[lbl_i]})"
+        if img is not None:
+            rgb_img = white_bg(img)
+            st.image(rgb_img, caption=cap, width="stretch")
+
+with right:
     with st.container(border=True):
-        st.markdown("**Top-5 Predictions**")
-        st.dataframe(pd.DataFrame(results, columns=["Class", "Confidence"]), hide_index=True, use_container_width=True, column_config={"Confidence": st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=100)})
+        st.subheader("Diagnosis & Care")
+        if img is None:
+            st.info("Upload an image or pick a sample/test leaf to inspect.")
+        elif model is None or not classes:
+            st.error("plant_disease_model.pth not found.")
+        else:
+            rgb_img = white_bg(img)
+            top5 = predict_top5(model, classes, rgb_img)
+            best_name, best_conf = top5[0]
+            second_conf = top5[1][1] if len(top5) > 1 else 0.0
+            if best_conf < THRESHOLD or (best_conf - second_conf) < MARGIN:
+                st.markdown(
+                    '<div class="uncertain-pill">No confident match — image may be outside the 26 trained classes or an unseen leaf type.</div>',
+                    unsafe_allow_html=True,
+                )
+            else:
+                cond_title, plants_str, desc_str, care_str, others = describe_folder(best_name)
+                st.markdown(f'<div class="result-pill">{best_name} · {best_conf:.1f}%</div>', unsafe_allow_html=True)
+                st.write("**Category / Condition:**", cond_title)
+                st.write("**Plants in group:**", plants_str)
+                if others:
+                    st.caption("Also appears in: " + ", ".join(others))
+                st.write("**About:**", desc_str)
+                st.write("**Care / measures:**", care_str)
+            df = pd.DataFrame(top5, columns=["Folder", "Confidence (%)"])
+            st.dataframe(
+                df,
+                hide_index=True,
+                width="stretch",
+                column_config={"Confidence (%)": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%.1f%%")},
+            )
 
 with st.container(border=True):
-    st.markdown("**Remediation Guide**")
-    st.write(treatment["about"])
-    for tab, key in zip(st.tabs(["Chemical", "Organic", "Prevention"]), ("chemical", "organic", "prevention")):
-        with tab:
-            for step in treatment[key]: st.markdown(f"- {step}")
-
-with st.container(border=True):
-    st.markdown("**Test Set Evaluation (20% split)**")
-    eval_result = test_set_eval()
-    if eval_result:
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Test Accuracy", f"{eval_result['accuracy']:.2f}%")
-        m2.metric("Correct", eval_result['correct'])
-        m3.metric("Total", eval_result['total'])
-        st.markdown("**Sample outputs from test set**")
-        raw = datasets.ImageFolder(Path("dataset"), transform=None)
-        test_idx = list(range(len(raw) - int(0.2 * len(raw)), len(raw)))
-        cols = st.columns(3)
-        for i, idx in enumerate(test_idx[:6]):
-            img, label_idx = raw[idx]
-            pred, conf = predict(model, prepare_image(img), k=1)[0]
-            with cols[i % 3]:
-                with st.container(border=True):
-                    st.image(img, use_container_width=True)
-                    st.caption(f"True: {raw.classes[label_idx]}\nPred: {pred} ({conf:.1f}%)")
+    st.subheader("20% Test Split Check")
+    if st.button("Evaluate 250 Test Images"):
+        with st.spinner("Running evaluation..."):
+            res = run_eval(250, len(classes))
+        if res is not None:
+            acc, ok_n, tot_n, tot_all, rows = res
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Accuracy", f"{acc:.1f}%")
+            m2.metric("Correct", f"{ok_n}/{tot_n}")
+            m3.metric("Total Test Images", tot_all)
+            if rows:
+                st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
     else:
-        st.info("Dataset folder not found for test set evaluation.")
+        st.caption("Evaluate 250 images from the 20% test folder on demand.")
 
-report = f"REPORT\nGenerated: {datetime.now():%Y-%m-%d %H:%M}\nImage: {source_name}\nPrediction: {pred_class} ({top_conf:.1f}%)\nLatency: {latency_ms:.1f}ms\n\nTop-5:\n" + "\n".join([f"- {l}: {c:.1f}%" for l, c in results])
-st.download_button("Download Report", report, file_name="report.txt")
+
