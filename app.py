@@ -34,16 +34,14 @@ st.markdown("""
     50% { border-color: rgba(134, 239, 172, 0.55); }
 }
 .block-container {
-    padding-top: 1.5rem;
+    padding-top: 3rem;
     padding-bottom: 2.5rem;
 }
 .hero-box {
-    padding: 18px 22px;
-    border-radius: 18px;
-    background: radial-gradient(circle at top left, rgba(34, 197, 94, 0.16), rgba(15, 23, 42, 0.55));
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    animation: cardEnter 0.5s cubic-bezier(0.22, 1, 0.36, 1);
-    margin-bottom: 14px;
+    padding: 12px 4px 16px 4px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    animation: cardEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    margin-bottom: 16px;
 }
 .hero-title {
     font-size: 1.7rem;
@@ -278,21 +276,26 @@ def run_eval(max_imgs, n_classes):
 
 model, classes = load_ckpt()
 sample_files = sorted([p for p in SAMPLES_DIR.iterdir() if p.is_file()]) if SAMPLES_DIR.exists() else []
-live_eval = run_eval(120, len(classes)) if model and classes else None
-live_acc_str = f"{live_eval[0]:.1f}%" if live_eval else "N/A"
-test_count = len(datasets.ImageFolder(TEST_DIR)) if TEST_DIR.exists() else 0
+has_test_dir = TEST_DIR.exists()
+live_eval = run_eval(120, len(classes)) if (has_test_dir and model and classes) else None
+live_acc_str = f"{live_eval[0]:.1f}%" if live_eval else "Local only"
+test_count = len(datasets.ImageFolder(TEST_DIR)) if has_test_dir else 0
 
 st.markdown(
     '<div class="hero-box"><div class="hero-title">Leaf Check · Plant Condition & Care</div>'
-    '<div class="hero-sub">MobileNetV2 (PyTorch) · 26 classes · 80/20 train-test split</div></div>',
+    '<div class="hero-sub">MobileNetV2 (PyTorch) · 26 classes · Confidence & margin filtered</div></div>',
     unsafe_allow_html=True,
 )
 
 with st.container(border=True):
     c1, c2, c3 = st.columns(3)
     c1.metric("Classes", len(classes))
-    c2.metric("Test Split Accuracy", live_acc_str)
-    c3.metric("Test Images", test_count)
+    if has_test_dir:
+        c2.metric("Test Split Accuracy", live_acc_str)
+        c3.metric("Test Images", test_count)
+    else:
+        c2.metric("Backbone", "MobileNetV2")
+        c3.metric("Input Size", f"{IMG_SIZE}x{IMG_SIZE}")
 
 left, right = st.columns([1, 1.35])
 
@@ -359,20 +362,21 @@ with right:
                 column_config={"Confidence (%)": st.column_config.ProgressColumn(min_value=0, max_value=100, format="%.1f%%")},
             )
 
-with st.container(border=True):
-    st.subheader("20% Test Split Check")
-    if st.button("Evaluate 250 Test Images"):
-        with st.spinner("Running evaluation..."):
-            res = run_eval(250, len(classes))
-        if res is not None:
-            acc, ok_n, tot_n, tot_all, rows = res
-            m1, m2, m3 = st.columns(3)
-            m1.metric("Accuracy", f"{acc:.1f}%")
-            m2.metric("Correct", f"{ok_n}/{tot_n}")
-            m3.metric("Total Test Images", tot_all)
-            if rows:
-                st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
-    else:
-        st.caption("Evaluate 250 images from the 20% test folder on demand.")
+if has_test_dir:
+    with st.container(border=True):
+        st.subheader("20% Test Split Check")
+        if st.button("Evaluate 250 Test Images"):
+            with st.spinner("Running evaluation..."):
+                res = run_eval(250, len(classes))
+            if res is not None:
+                acc, ok_n, tot_n, tot_all, rows = res
+                m1, m2, m3 = st.columns(3)
+                m1.metric("Accuracy", f"{acc:.1f}%")
+                m2.metric("Correct", f"{ok_n}/{tot_n}")
+                m3.metric("Total Test Images", tot_all)
+                if rows:
+                    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        else:
+            st.caption("Evaluate 250 images from the 20% test folder on demand.")
 
 
