@@ -34,7 +34,7 @@ st.markdown("""
     50% { border-color: rgba(134, 239, 172, 0.55); }
 }
 .block-container {
-    padding-top: 3rem;
+    padding-top: 4.5rem;
     padding-bottom: 2.5rem;
 }
 .hero-box {
@@ -205,10 +205,23 @@ SINGLE_INFO = {
     ),
 }
 
+TEST_MISSING_MSG = (
+    "The local `test/` folder was not found (it is not included in this deployment, "
+    "e.g. because it is in .gitignore), so the 20% test-split evaluation is unavailable here. "
+    "Run the app locally with the `test/` folder present to use this feature."
+)
+
 def white_bg(img):
     rgba = img.convert("RGBA")
     bg = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
     return Image.alpha_composite(bg, rgba).convert("RGB")
+
+def test_dir_ready():
+    """True only if test/ exists and contains at least one class sub-folder."""
+    try:
+        return TEST_DIR.is_dir() and any(p.is_dir() for p in TEST_DIR.iterdir())
+    except OSError:
+        return False
 
 @st.cache_resource
 def load_ckpt():
@@ -241,13 +254,25 @@ def describe_folder(folder_name):
     return folder_name, folder_name, f"Leaf class '{folder_name}'.", "Check leaf health and keep care steady.", []
 
 @st.cache_data(show_spinner=False)
+def get_test_count():
+    if not test_dir_ready():
+        return 0
+    try:
+        return len(datasets.ImageFolder(TEST_DIR))
+    except Exception:
+        return 0
+
+@st.cache_data(show_spinner=False)
 def run_eval(max_imgs, n_classes):
-    if not TEST_DIR.exists() or n_classes == 0:
+    if not test_dir_ready() or n_classes == 0:
         return None
     model, classes = load_ckpt()
     if model is None:
         return None
-    ds = datasets.ImageFolder(TEST_DIR, transform=TFM)
+    try:
+        ds = datasets.ImageFolder(TEST_DIR, transform=TFM)
+    except Exception:
+        return None
     total_all = len(ds)
     if total_all == 0:
         return None
@@ -280,7 +305,7 @@ model, classes = load_ckpt()
 sample_files = sorted([p for p in SAMPLES_DIR.iterdir() if p.is_file()]) if SAMPLES_DIR.exists() else []
 live_eval = run_eval(120, len(classes)) if model and classes else None
 live_acc_str = f"{live_eval[0]:.1f}%" if live_eval else "N/A"
-test_count = len(datasets.ImageFolder(TEST_DIR)) if TEST_DIR.exists() else 0
+test_count = get_test_count()
 
 st.markdown(
     '<div class="hero-box"><div class="hero-title">Leaf Check · Plant Condition & Care</div>'
@@ -315,12 +340,18 @@ with left:
             else:
                 st.info("Add images to samples/ for quick testing.")
         else:
-            if TEST_DIR.exists() and classes:
-                test_ds = datasets.ImageFolder(TEST_DIR)
-                if len(test_ds) > 0:
+            if test_dir_ready() and classes:
+                try:
+                    test_ds = datasets.ImageFolder(TEST_DIR)
+                except Exception:
+                    test_ds = None
+                    st.info(TEST_MISSING_MSG)
+                if test_ds is not None and len(test_ds) > 0:
                     idx = st.number_input("Test index", 0, len(test_ds) - 1, 0)
                     img, lbl_i = test_ds[int(idx)]
                     cap = f"Test #{int(idx)} ({classes[lbl_i]})"
+            else:
+                st.info(TEST_MISSING_MSG)
         if img is not None:
             rgb_img = white_bg(img)
             st.image(rgb_img, caption=cap, width="stretch")
@@ -362,17 +393,25 @@ with right:
 with st.container(border=True):
     st.subheader("20% Test Split Check")
     if st.button("Evaluate 250 Test Images"):
-        with st.spinner("Running evaluation..."):
-            res = run_eval(250, len(classes))
-        if res is not None:
-            acc, ok_n, tot_n, tot_all, rows = res
-            m1, m2, m3 = st.columns(3)
-            m1.metric("Accuracy", f"{acc:.1f}%")
-            m2.metric("Correct", f"{ok_n}/{tot_n}")
-            m3.metric("Total Test Images", tot_all)
-            if rows:
-                st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        if not test_dir_ready():
+            st.info(TEST_MISSING_MSG)
+        elif model is None or not classes:
+            st.error("plant_disease_model.pth not found, so the evaluation cannot run.")
+        else:
+            with st.spinner("Running evaluation..."):
+                res = run_eval(250, len(classes))
+            if res is None:
+                st.warning("Evaluation could not run: the `test/` folder has no readable images.")
+            else:
+                acc, ok_n, tot_n, tot_all, rows = res
+                m1, m2, m3 = st.columns(3)
+                m1.metric("Accuracy", f"{acc:.1f}%")
+                m2.metric("Correct", f"{ok_n}/{tot_n}")
+                m3.metric("Total Test Images", tot_all)
+                if rows:
+                    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
     else:
-        st.caption("Evaluate 250 images from the 20% test folder on demand.")
-
-
+        if test_dir_ready():
+            st.caption("Evaluate 250 images from the 20% test folder on demand.")
+        else:
+            st.caption("Test folder not available in this deployment — evaluation is disabled here.")
