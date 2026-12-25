@@ -7,9 +7,9 @@ import torch.nn as nn
 from torch.utils.data import DataLoader, Subset
 from torchvision import datasets, models, transforms
 
-st.set_page_config(page_title="Leaf Check", page_icon="🌿", layout="wide")
+st.set_page_config(page_title="Plant Disease Prediction", page_icon="🌿", layout="wide")
 
-MODEL_PATH = Path("plant_disease_model.pth")
+MODEL_PATH = Path("checkpoints/leafcheck_mobilenetv2_transfer_best.pth")
 TEST_DIR = Path("test")
 SAMPLES_DIR = Path("samples")
 IMG_SIZE = 224
@@ -308,8 +308,8 @@ live_acc_str = f"{live_eval[0]:.1f}%" if live_eval else "N/A"
 test_count = get_test_count()
 
 st.markdown(
-    '<div class="hero-box"><div class="hero-title">Leaf Check · Plant Condition & Care</div>'
-    '<div class="hero-sub">MobileNetV2 (PyTorch) · 26 classes · 80/20 train-test split</div></div>',
+    '<div class="hero-box"><div class="hero-title">Plant Disease Prediction</div>'
+    '<div class="hero-sub">MobileNetV2 Transfer Learning (PyTorch) · 26 classes · 70/15/15 split</div></div>',
     unsafe_allow_html=True,
 )
 

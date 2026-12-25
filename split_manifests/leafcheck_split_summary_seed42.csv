@@ -1,0 +1,27 @@
+class,train,validation,test
+AJLCD-2025 Anthracnose,522,132,100
+AJLCD-2025 Cholorosis,522,86,91
+AJLCD-2025 Dried Leaf,654,139,123
+AJLCD-2025 Healthy,669,144,142
+AJLCD-2025 Initial stage,514,95,117
+AJLCD-2025 Leaf Blight,550,117,111
+AJLCD-2025 Leaf Spot,514,103,116
+AJLCD-2025 Pest Damage,525,119,110
+Fig Leaves healthy,680,145,146
+Fig Leaves infected,945,202,203
+MangoLeafBD Anthracnose,350,75,75
+MangoLeafBD Bacterial Canker,350,75,75
+MangoLeafBD Cutting Weevil,350,75,75
+MangoLeafBD Die Back,351,75,74
+MangoLeafBD Gall Midge,350,75,75
+MangoLeafBD Healthy,350,75,75
+MangoLeafBD Powdery Mildew,350,75,75
+MangoLeafBD Sooty Mould,350,75,75
+MoringaLeaf Bacterial Leaf,2400,129,128
+MoringaLeaf Cercospora Leaf Spot,1588,85,86
+MoringaLeaf Healthy,1672,90,89
+MoringaLeaf Yellow,2224,120,119
+Pudina Dried,1317,282,282
+Pudina Fresh,1241,266,266
+Pudina Spoiled,1168,250,251
+Pudina in Sunlight,43,9,9

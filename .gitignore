@@ -6,4 +6,7 @@ raw_data_clean/
 train/
 test/
 *.pth
+!checkpoints/
+checkpoints/*
+!checkpoints/leafcheck_mobilenetv2_transfer_best.pth
 dataset/

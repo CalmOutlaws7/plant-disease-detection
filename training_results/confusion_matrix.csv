@@ -1,0 +1,27 @@
+class,AJLCD-2025 Anthracnose,AJLCD-2025 Cholorosis,AJLCD-2025 Dried Leaf,AJLCD-2025 Healthy,AJLCD-2025 Initial stage,AJLCD-2025 Leaf Blight,AJLCD-2025 Leaf Spot,AJLCD-2025 Pest Damage,Fig Leaves healthy,Fig Leaves infected,MangoLeafBD Anthracnose,MangoLeafBD Bacterial Canker,MangoLeafBD Cutting Weevil,MangoLeafBD Die Back,MangoLeafBD Gall Midge,MangoLeafBD Healthy,MangoLeafBD Powdery Mildew,MangoLeafBD Sooty Mould,MoringaLeaf Bacterial Leaf,MoringaLeaf Cercospora Leaf Spot,MoringaLeaf Healthy,MoringaLeaf Yellow,Pudina Dried,Pudina Fresh,Pudina Spoiled,Pudina in Sunlight
+AJLCD-2025 Anthracnose,100,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+AJLCD-2025 Cholorosis,0,91,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+AJLCD-2025 Dried Leaf,0,0,123,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+AJLCD-2025 Healthy,0,0,0,142,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+AJLCD-2025 Initial stage,0,0,0,0,117,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+AJLCD-2025 Leaf Blight,0,0,0,0,0,111,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+AJLCD-2025 Leaf Spot,0,0,0,0,0,0,116,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+AJLCD-2025 Pest Damage,0,0,0,0,0,0,0,110,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Fig Leaves healthy,0,0,0,0,0,0,0,0,125,21,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+Fig Leaves infected,0,0,0,0,0,0,0,0,8,195,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+MangoLeafBD Anthracnose,0,0,0,0,0,0,0,0,0,0,75,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+MangoLeafBD Bacterial Canker,0,0,0,0,0,0,0,0,0,0,0,75,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+MangoLeafBD Cutting Weevil,0,0,0,0,0,0,0,0,0,0,0,0,75,0,0,0,0,0,0,0,0,0,0,0,0,0
+MangoLeafBD Die Back,0,0,0,0,0,0,0,0,0,0,0,0,0,74,0,0,0,0,0,0,0,0,0,0,0,0
+MangoLeafBD Gall Midge,0,0,0,0,0,0,0,0,0,0,0,0,0,0,75,0,0,0,0,0,0,0,0,0,0,0
+MangoLeafBD Healthy,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,75,0,0,0,0,0,0,0,0,0,0
+MangoLeafBD Powdery Mildew,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,74,1,0,0,0,0,0,0,0,0
+MangoLeafBD Sooty Mould,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,75,0,0,0,0,0,0,0,0
+MoringaLeaf Bacterial Leaf,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,113,0,1,14,0,0,0,0
+MoringaLeaf Cercospora Leaf Spot,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,79,5,0,0,0,0,0
+MoringaLeaf Healthy,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,4,84,0,0,0,0,0
+MoringaLeaf Yellow,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,10,0,0,109,0,0,0,0
+Pudina Dried,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,280,1,1,0
+Pudina Fresh,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,261,5,0
+Pudina Spoiled,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,248,0
+Pudina in Sunlight,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,9

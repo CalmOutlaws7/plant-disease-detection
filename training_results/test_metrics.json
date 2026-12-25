@@ -1,0 +1,179 @@
+{
+  "test_loss": 0.0733696195420446,
+  "accuracy": 0.9750647668393783,
+  "macro_precision": 0.9791883823498986,
+  "macro_recall": 0.9779532524373817,
+  "macro_f1": 0.9784319350800236,
+  "weighted_f1": 0.9750032747304676,
+  "classification_report": {
+    "AJLCD-2025 Anthracnose": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 100.0
+    },
+    "AJLCD-2025 Cholorosis": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 91.0
+    },
+    "AJLCD-2025 Dried Leaf": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 123.0
+    },
+    "AJLCD-2025 Healthy": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 142.0
+    },
+    "AJLCD-2025 Initial stage": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 117.0
+    },
+    "AJLCD-2025 Leaf Blight": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 111.0
+    },
+    "AJLCD-2025 Leaf Spot": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 116.0
+    },
+    "AJLCD-2025 Pest Damage": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 110.0
+    },
+    "Fig Leaves healthy": {
+      "precision": 0.9398496240601504,
+      "recall": 0.8561643835616438,
+      "f1-score": 0.8960573476702509,
+      "support": 146.0
+    },
+    "Fig Leaves infected": {
+      "precision": 0.9027777777777778,
+      "recall": 0.9605911330049262,
+      "f1-score": 0.9307875894988067,
+      "support": 203.0
+    },
+    "MangoLeafBD Anthracnose": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 75.0
+    },
+    "MangoLeafBD Bacterial Canker": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 75.0
+    },
+    "MangoLeafBD Cutting Weevil": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 75.0
+    },
+    "MangoLeafBD Die Back": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 74.0
+    },
+    "MangoLeafBD Gall Midge": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 75.0
+    },
+    "MangoLeafBD Healthy": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 75.0
+    },
+    "MangoLeafBD Powdery Mildew": {
+      "precision": 1.0,
+      "recall": 0.9866666666666667,
+      "f1-score": 0.9932885906040269,
+      "support": 75.0
+    },
+    "MangoLeafBD Sooty Mould": {
+      "precision": 0.9868421052631579,
+      "recall": 1.0,
+      "f1-score": 0.9933774834437086,
+      "support": 75.0
+    },
+    "MoringaLeaf Bacterial Leaf": {
+      "precision": 0.8968253968253969,
+      "recall": 0.8828125,
+      "f1-score": 0.889763779527559,
+      "support": 128.0
+    },
+    "MoringaLeaf Cercospora Leaf Spot": {
+      "precision": 0.9518072289156626,
+      "recall": 0.9186046511627907,
+      "f1-score": 0.9349112426035503,
+      "support": 86.0
+    },
+    "MoringaLeaf Healthy": {
+      "precision": 0.9333333333333333,
+      "recall": 0.9438202247191011,
+      "f1-score": 0.9385474860335196,
+      "support": 89.0
+    },
+    "MoringaLeaf Yellow": {
+      "precision": 0.8861788617886179,
+      "recall": 0.9159663865546218,
+      "f1-score": 0.9008264462809917,
+      "support": 119.0
+    },
+    "Pudina Dried": {
+      "precision": 1.0,
+      "recall": 0.9929078014184397,
+      "f1-score": 0.99644128113879,
+      "support": 282.0
+    },
+    "Pudina Fresh": {
+      "precision": 0.9849056603773585,
+      "recall": 0.981203007518797,
+      "f1-score": 0.9830508474576272,
+      "support": 266.0
+    },
+    "Pudina Spoiled": {
+      "precision": 0.9763779527559056,
+      "recall": 0.9880478087649402,
+      "f1-score": 0.9821782178217822,
+      "support": 251.0
+    },
+    "Pudina in Sunlight": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 9.0
+    },
+    "accuracy": 0.9750647668393783,
+    "macro avg": {
+      "precision": 0.9791883823498986,
+      "recall": 0.9779532524373817,
+      "f1-score": 0.9784319350800236,
+      "support": 3088.0
+    },
+    "weighted avg": {
+      "precision": 0.9752985386652939,
+      "recall": 0.9750647668393783,
+      "f1-score": 0.9750032747304676,
+      "support": 3088.0
+    }
+  }
+}
