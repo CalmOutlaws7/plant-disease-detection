@@ -1,175 +1,179 @@
-﻿# Plant Disease Prediction Using Deep Learning
+# Plant Disease Prediction
 
-A student project that classifies plant leaf images into 26 condition categories using **PyTorch, MobileNetV2 transfer learning, and Streamlit**.
+**Live Dashboard:** [Open Plant Disease Prediction](https://plant-disease-detection-project-monish.streamlit.app/)
 
-## Live Demo
+## Project Overview
 
-[Open Plant Disease Prediction](https://plant-disease-detection-project-monish.streamlit.app/)
+Plant Disease Prediction is a deep learning-based project that identifies plant leaf conditions from uploaded images. It uses a trained MobileNetV2 model to classify images into 26 categories covering five plants: Arabian Jasmine, Fig, Mango, Moringa, and Mint.
 
-## Supported Plants
+The application provides the predicted condition, confidence score, explanation, and suggestions for prevention and management.
 
-The classifier covers five plant datasets:
+## Features
 
-- **Arabian Jasmine** — AJLCD-2025
-- **Fig** — Fig Leaves Dataset
-- **Mango** — MangoLeafBD
-- **Moringa** — MoringaLeaf
-- **Pudina (Mint)** — Pudina Leaf Dataset
+- Upload a leaf image and predict its condition.
+- Supports five plant types and 26 classification categories.
+- Displays the predicted condition with its confidence score.
+- Shows the top five prediction results.
+- Provides information about causes, symptoms, and prevention.
+- Includes sample images for testing.
+- Displays model evaluation metrics and performance charts.
+- Supports local testing using the test dataset.
 
-The model predicts one of 26 classes covering the conditions represented in these datasets.
+## Plants Supported
 
-## Model Architecture and Training
+| Plant | Classification Categories |
+|---|---:|
+| Arabian Jasmine | 8 |
+| Fig | 2 |
+| Mango | 8 |
+| Moringa | 4 |
+| Mint | 4 |
+| **Total** | **26** |
 
-**Architecture:** MobileNetV2 with a 26-class classification head.
+## Technology Used
 
-**Pretraining:** ImageNet-pretrained MobileNetV2 weights.
+- **Python** � Main programming language.
+- **PyTorch** � Deep learning framework.
+- **MobileNetV2** � Pre-trained model used for image classification.
+- **Streamlit** � Web application and dashboard.
+- **Pandas and NumPy** � Data processing.
+- **Matplotlib** � Charts and visualizations.
+- **Pillow** � Image processing.
 
-**Transfer-learning process:**
+## Model Training
 
-1. Loaded MobileNetV2 with ImageNet-pretrained weights.
-2. Replaced the original classification layer with a new 26-class output layer.
-3. Froze the feature extractor and trained the classification head.
-4. Partially unfroze the final feature blocks and fine-tuned them using a lower learning rate.
-5. Selected the best checkpoint using validation macro-F1.
+The project uses transfer learning with an ImageNet-pretrained MobileNetV2 model.
 
-PlantVillage pretraining was not performed; the project uses ImageNet pretraining directly.
+Training is performed in two stages:
 
-## Dataset Preparation and Splitting
+1. The feature extraction layers are frozen, and the classifier is trained.
+2. The final feature layers are fine-tuned along with the classifier to improve performance.
 
-The cleaned images are organized under `raw_data_clean/`.
+Images are resized to 224 � 224 pixels and normalized before being passed to the model.
 
-A group-aware 70/15/15 split was generated using seed 42:
+## Dataset
 
-| Split | Images |
+The project uses image datasets covering five plants:
+
+- Arabian Jasmine
+- Fig
+- Mango
+- Moringa
+- Mint (Pudina)
+
+The combined dataset contains approximately 26,750 images. The data is divided into training, validation, and testing sets.
+
+| Dataset | Number of Images |
 |---|---:|
 | Training | 20,549 |
 | Validation | 3,113 |
 | Testing | 3,088 |
 | **Total** | **26,750** |
 
-The split uses exact-image duplicate grouping and keeps related Moringa augmented images together to prevent group overlap between splits. Moringa augmented variants are restricted to training.
+## Model Performance
 
-Split manifests are stored in `split_manifests/`.
+The model was evaluated using the test dataset containing 3,088 images.
 
-## Model Evaluation
-
-The best checkpoint achieved the following results on the held-out test set:
-
-| Metric | Result |
+| Evaluation Metric | Score |
 |---|---:|
-| Test accuracy | **97.51%** |
-| Macro precision | 97.92% |
-| Macro recall | 97.80% |
-| Macro F1-score | **97.84%** |
-| Weighted F1-score | 97.50% |
-| Test images | 3,088 |
+| Accuracy | 97.51% |
+| Macro Precision | 97.92% |
+| Macro Recall | 97.80% |
+| Macro F1-Score | 97.84% |
+| Weighted F1-Score | 97.50% |
 
-Detailed evaluation outputs are available in `training_results/`:
+## Installation and Usage
 
-- `test_metrics.json` — overall metrics and classification report.
-- `confusion_matrix.csv` — class-wise confusion matrix.
-- `training_history.csv` — training and validation history.
+### 1. Clone the Repository
 
-## Streamlit Application Features
+```bash
+git clone https://github.com/CalmOutlaws7/plant-disease-detection.git
+cd plant-disease-detection
+```
 
-- Upload plant leaf images for classification.
-- View predicted class and top-5 predictions.
-- Browse sample leaf images.
-- View plant condition information and care recommendations.
-- Apply confidence and prediction-margin checks.
-- Optionally evaluate images from the test dataset.
+### 2. Create a Virtual Environment
 
-## Image Preprocessing
+```bash
+python -m venv .venv
+```
 
-Images are processed using:
+Activate it on Windows:
 
-- RGB conversion.
-- Transparent-background compositing over white.
-- Resizing to 224 × 224 pixels.
-- ImageNet normalization.
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+### 3. Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Run the Dashboard
+
+```bash
+streamlit run app.py
+```
+
+The application will open in your browser.
 
 ## Project Structure
 
 ```text
 plant-disease-detection/
-├── app.py
-├── train_transfer.py
-├── checkpoints/
-│   └── leafcheck_mobilenetv2_transfer_best.pth
-├── split_manifests/
-│   ├── leafcheck_split_seed42.csv
-│   └── leafcheck_split_summary_seed42.csv
-├── training_results/
-│   ├── training_history.csv
-│   ├── test_metrics.json
-│   └── confusion_matrix.csv
-├── raw_data_clean/
-├── samples/
-├── train/
-├── test/
-├── requirements.txt
-└── README.md
+�
++-- app.py
++-- train_transfer.py
++-- requirements.txt
++-- README.md
+�
++-- data/
+�   +-- train/
+�   +-- validation/
+�   +-- test/
+�
++-- models/
+�   +-- trained model files
+�
++-- training_results/
+�   +-- test_metrics.json
+�   +-- training_history.csv
+�
++-- screenshots/
+    +-- home.png
+    +-- prediction.png
+    +-- disease-information.png
+    +-- model-evaluation.png
 ```
-
-## Running the Application Locally
-
-Activate the project's existing virtual environment:
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-Install dependencies if needed:
-
-```powershell
-pip install -r requirements.txt
-```
-
-Run Streamlit:
-
-```powershell
-streamlit run app.py
-```
-
-The application loads the checkpoint from:
-
-```text
-checkpoints/leafcheck_mobilenetv2_transfer_best.pth
-```
-
-## Training the Model
-
-Training was performed in a separate GPU-enabled Python environment with CUDA support.
-
-Run:
-
-```powershell
-python train_transfer.py
-```
-
-The training script uses the cleaned dataset and saved split manifest. The best validation checkpoint and evaluation results are saved in their respective directories.
 
 ## Limitations
 
-- The classifier predicts among a fixed set of 26 known classes.
-- Unseen plant species and unfamiliar images may be incorrectly classified as a known class.
-- Softmax confidence alone does not establish that an uploaded image belongs to a supported class.
-- Some classes have limited training and test samples, so their individual metrics should be interpreted cautiously.
-- Predictions from images downloaded from the internet may differ from results on the curated test dataset.
+- The model supports only the 26 categories included in its training dataset.
+- Images of unsupported plants or conditions may be classified incorrectly.
+- Prediction confidence does not guarantee that a result is correct.
+- Some categories represent general leaf conditions rather than a specific confirmed disease.
+- Mint categories focus on freshness and lighting conditions rather than plant diseases.
 
-## Technologies Used
+## Future Improvements
 
-- Python
-- PyTorch
-- Torchvision
-- MobileNetV2
-- CUDA
-- Scikit-learn
-- NumPy
-- Pandas
-- Pillow
-- Streamlit
+- Add support for more plant species.
+- Include additional disease categories.
+- Improve prediction performance using larger datasets.
+- Add more detailed plant care recommendations.
+- Explore deployment on additional platforms.
 
-## Project Repository
+## Contributors
 
-[GitHub – Plant Disease Detection](https://github.com/CalmOutlaws7/plant-disease-detection)
+- **Monish M**
+- **Mohammed Fahim**
+- **Prajwal C V**
+
+## Guide
+
+**Prof. Sridevi A Desai**
+Assistant Professor
+Department of Machine Learning
+
+---
+
+**Academic Project � Plant Disease Prediction**

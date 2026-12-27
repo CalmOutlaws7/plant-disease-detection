@@ -292,9 +292,6 @@ def main():
         print(stage_name)
         print("=" * 55)
 
-        for parameter in model.features.parameters():
-            parameter.requires_grad = stage_number == 1
-
         if stage_number == 0:
             for parameter in model.features.parameters():
                 parameter.requires_grad = False
@@ -305,6 +302,8 @@ def main():
                 weight_decay=1e-4,
             )
         else:
+            for parameter in model.features.parameters():
+                parameter.requires_grad = False
             for parameter in model.features[14:].parameters():
                 parameter.requires_grad = True
 
