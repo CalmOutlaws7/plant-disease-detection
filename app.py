@@ -1,13 +1,13 @@
-﻿
-import json
-from pathlib import Path
+﻿import json
+import pickle
 from html import escape
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 import torch
-import torch.nn as nn
 from PIL import Image, ImageOps, UnidentifiedImageError
+from torch import nn
 from torch.utils.data import DataLoader, Subset
 from torchvision import datasets, models, transforms
 
@@ -119,7 +119,15 @@ def load_model():
         model.classifier[1]=nn.Linear(model.last_channel,len(classes))
         model.load_state_dict(ckpt.get("model_state",ckpt.get("model_state_dict",ckpt)))
         return model.to(DEVICE).eval(),classes,None
-    except Exception as exc:
+    except (
+    OSError,
+    RuntimeError,
+    KeyError,
+    TypeError,
+    ValueError,
+    EOFError,
+    pickle.UnpicklingError,
+) as exc:
         return None,[],f"Model loading failed: {exc}"
 
 @st.cache_data(show_spinner=False)
@@ -133,15 +141,21 @@ def load_metrics():
 def load_history():
     try:
         return pd.read_csv(HISTORY_PATH)
-    except Exception:
+    except (OSError, ValueError, pd.errors.ParserError):
         return None
 
-def predict(model,classes,img):
-    tensor=TRANSFORM(img).unsqueeze(0).to(DEVICE)
+def predict(model, classes, img):
+    tensor = TRANSFORM(img).unsqueeze(0).to(DEVICE)
+
     with torch.no_grad():
-        probs=torch.softmax(model(tensor),dim=1).squeeze(0)
-    values,indices=torch.topk(probs,k=min(5,len(classes)))
-    return [(classes[i],float(v)*100) for v,i in zip(values.tolist(),indices.tolist())]
+        probs = torch.softmax(model(tensor), dim=1).squeeze(0)
+
+    values, indices = torch.topk(probs, k=min(5, len(classes)))
+
+    return [
+        (classes[i], float(v) * 100)
+        for v, i in zip(values.tolist(), indices.tolist())
+    ]
 
 @st.cache_data(show_spinner=False)
 def local_test_eval(max_imgs,n_classes):
@@ -154,7 +168,7 @@ def local_test_eval(max_imgs,n_classes):
         ds=datasets.ImageFolder(TEST_DIR,transform=TRANSFORM)
         if ds.classes!=classes or not len(ds):
             return None
-    except Exception:
+    except (OSError, ValueError, RuntimeError):
         return None
     step=max(1,len(ds)//max_imgs)
     indices=list(range(0,len(ds),step))[:max_imgs]
@@ -172,7 +186,7 @@ def local_test_eval(max_imgs,n_classes):
     return correct/total*100,correct,total,len(ds),rows
 
 def show_explanation(name):
-    plant,condition,kind,about,causes,symptoms,spread,care=details(name)
+    plant,_,kind,about,causes,symptoms,spread,care=details(name)
     st.markdown(f"**Classification:** {kind}")
     st.markdown(f"**Plant:** {plant}")
     st.markdown(f"**About:** {about}")
@@ -206,8 +220,7 @@ tab_predict,tab_plants,tab_eval=st.tabs(["Prediction","Diseases & Conditions","M
 # Prediction
 with tab_predict:
     left,right=st.columns([1,1.3],gap="large")
-    with left:
-        with st.container(border=True):
+    with left, st.container(border=True):
             st.subheader("Select Leaf Image")
             options=["Upload Image","Sample Leaves"]
             if test_ready():
@@ -236,7 +249,7 @@ with tab_predict:
                         caption=f"Test image {int(idx)}"
                     else:
                         st.info("Test folder is empty.")
-                except Exception as exc:
+                except (OSError, UnidentifiedImageError, ValueError) as exc:
                     st.warning(f"Could not read test folder: {exc}")
             if error:
                 st.error(error)
@@ -246,8 +259,7 @@ with tab_predict:
             else:
                 st.info("Upload or select an image to begin.")
 
-    with right:
-        with st.container(border=True):
+    with right, st.container(border=True):
             st.subheader("Disease Detection Result")
             if model_error:
                 st.error(model_error)
@@ -259,34 +271,41 @@ with tab_predict:
                 best,confidence=results[0]
                 second=results[1][1] if len(results)>1 else 0
                 margin=confidence-second
-                plant,condition,kind,*_=details(best)
                 confident=confidence>=CONFIDENCE_THRESHOLD and margin>=MARGIN_THRESHOLD
+
                 if confident:
+                    plant,condition,kind,*_=details(best)
                     st.markdown(f"""
                     <div class="result">
-                    <div class="result-label">Detected {escape(kind)}</div>
+                    <div class="result-label">Possible {escape(kind)}</div>
                     <div class="result-title">{escape(condition)}</div>
                     <div><strong>Plant:</strong> {escape(plant)}</div>
-                    <div><strong>Confidence:</strong> {confidence:.2f}%</div>
+                    <div><strong>Model score:</strong> {confidence:.2f}%</div>
                     </div>
                     """,unsafe_allow_html=True)
+                    with st.expander("Condition Information",expanded=True):
+                        show_explanation(best)
                 else:
-                    st.markdown(f"""
+                    st.markdown("""
                     <div class="warning">
-                    <div class="result-label">Uncertain Prediction</div>
-                    <div class="result-title">{escape(condition)}</div>
-                    <strong>Plant:</strong> {escape(plant)}<br>
-                    <strong>Confidence:</strong> {confidence:.2f}%<br>
-                    <strong>Reason:</strong> Confidence or difference from the second class is below the selected threshold.
+                    <div class="result-label">Unable to make a reliable prediction</div>
+                    <div class="result-title">No confident result</div>
+                    The image may be unfamiliar, unclear, or outside the 26 trained classes.
                     </div>
                     """,unsafe_allow_html=True)
-                    st.warning("The image may be from an unsupported plant or outside the 26 trained classes. Treat this prediction as uncertain.")
-                with st.expander("Full Explanation and Management",expanded=True):
-                    show_explanation(best)
-                st.markdown("**Other Possible Classifications**")
-                rows=[{"Plant":details(n)[0],"Predicted Disease / Condition":display_condition(n),"Confidence":round(score,2)} for n,score in results]
-                st.dataframe(pd.DataFrame(rows),hide_index=True,width="stretch",column_config={"Confidence":st.column_config.ProgressColumn(min_value=0,max_value=100,format="%.1f%%")})
-                st.caption("Confidence scores are relative to the 26 trained classes and do not guarantee correctness.")
+                    st.info(
+                        f"Best model score: {confidence:.2f}% | "
+                        f"Difference from second class: {margin:.2f} percentage points. "
+                        "Please try a clear, close-up image of one leaf."
+                    )
+
+                st.markdown("**Top Possible Classes (not a confirmed diagnosis)**")
+                rows=[{"Plant":details(n)[0],"Possible Condition":display_condition(n),"Model Score":round(score,2)} for n,score in results]
+                st.dataframe(pd.DataFrame(rows),hide_index=True,width="stretch",column_config={"Model Score":st.column_config.ProgressColumn(min_value=0,max_value=100,format="%.1f%%")})
+                st.caption(
+                    "Scores are relative to the 26 trained classes. Even a high score can be wrong, "
+                    "so this application cannot reliably reject every unfamiliar image."
+                )
 
 # Disease and condition reference
 with tab_plants:

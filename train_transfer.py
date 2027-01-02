@@ -1,26 +1,25 @@
 
-from pathlib import Path
-from collections import Counter, defaultdict
 import csv
 import json
 import random
+from collections import Counter, defaultdict
+from pathlib import Path
 
 import numpy as np
 import torch
-import torch.nn as nn
-from torch.utils.data import Dataset, DataLoader
-from torchvision import models, transforms
 from PIL import Image
 from sklearn.metrics import (
     accuracy_score,
-    precision_score,
-    recall_score,
-    f1_score,
     classification_report,
     confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
 )
+from torch import nn
+from torch.utils.data import DataLoader, Dataset
+from torchvision import models, transforms
 from tqdm import tqdm
-
 
 ROOT = Path(".")
 DATA_DIR = ROOT / "raw_data_clean"
@@ -31,8 +30,10 @@ RESULTS = ROOT / "training_results"
 BATCH_SIZE = 32
 WORKERS = 4
 IMG_SIZE = 224
+
 STAGE1_EPOCHS = 5
 STAGE2_EPOCHS = 12
+
 PATIENCE = 4
 SEED = 42
 
@@ -48,6 +49,8 @@ def seed_everything(seed):
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
+
+
 
 
 class LeafDataset(Dataset):
@@ -82,12 +85,15 @@ class LeafDataset(Dataset):
             background = Image.new(
                 "RGBA", rgba.size, (255, 255, 255, 255)
             )
-            image = Image.alpha_composite(background, rgba).convert("RGB")
+            image = Image.alpha_composite(
+                background, rgba
+            ).convert("RGB")
 
         image = self.transform(image)
         label = self.class_to_idx[row["class"]]
 
         return image, label
+
 
 
 def load_manifest():
@@ -127,10 +133,12 @@ def load_manifest():
     assert all(len(s) == 1 for s in hash_splits.values())
 
     for row in rows:
-        if row["split"] in ("validation", "test"):
-            if row["group_id"].startswith("moringa|"):
-                if "_aug" in Path(row["path"]).stem.lower():
-                    raise ValueError("Augmented Moringa image in evaluation")
+        if (
+            row["split"] in ("validation", "test")
+            and row["group_id"].startswith("moringa|")
+            and "_aug" in Path(row["path"]).stem.lower()
+        ):
+            raise ValueError("Augmented Moringa image in evaluation")
 
     print("Manifest validation passed.")
     print("Classes:", len(classes))
@@ -272,8 +280,8 @@ def main():
     )
     model = model.to(DEVICE)
 
-    checkpoint = OUTPUT / "leafcheck_mobilenetv2_transfer_best.pth"
-    history_file = RESULTS / "training_history.csv"
+    checkpoint = OUTPUT / "leafcheck_mobilenetv2_candidate.pth"
+    history_file = RESULTS / "training_history_candidate.csv"
 
     history = []
     best_score = -1.0
@@ -320,7 +328,6 @@ def main():
                 ],
                 weight_decay=1e-4,
             )
-
         bad_epochs = 0
 
         for epoch in range(epochs):
@@ -432,7 +439,7 @@ def main():
         ),
     }
 
-    with (RESULTS / "test_metrics.json").open(
+    with (RESULTS / "test_metrics_candidate.json").open(
         "w", encoding="utf-8"
     ) as f:
         json.dump(metrics, f, indent=2)
@@ -441,7 +448,7 @@ def main():
         y_true, y_pred, labels=list(range(len(classes)))
     )
 
-    with (RESULTS / "confusion_matrix.csv").open(
+    with (RESULTS / "confusion_matrix_candidate.csv").open(
         "w", newline="", encoding="utf-8"
     ) as f:
         writer = csv.writer(f)
@@ -468,8 +475,8 @@ def main():
 
     print("Best checkpoint:", checkpoint.resolve())
     print("Training history:", history_file.resolve())
-    print("Test metrics:", (RESULTS / "test_metrics.json").resolve())
-    print("Confusion matrix:", (RESULTS / "confusion_matrix.csv").resolve())
+    print("Test metrics:", (RESULTS / "test_metrics_candidate.json").resolve())
+    print("Confusion matrix:", (RESULTS / "confusion_matrix_candidate.csv").resolve())
 
 
 if __name__ == "__main__":
